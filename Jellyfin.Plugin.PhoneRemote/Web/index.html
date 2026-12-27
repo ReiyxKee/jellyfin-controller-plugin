@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10151c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="referrer" content="no-referrer">
+  <title>Phone Remote</title>
+  <script>
+    // Works at /PhoneRemote and /PhoneRemote/, with or without a Jellyfin base URL. The tags are
+    // written here because the browser would fetch static relative ones from the wrong folder.
+    window.BASE = location.pathname.replace(/\/PhoneRemote\/?$/i, '');
+    window.ASSETS = encodeURI(decodeURI(window.BASE)) + '/PhoneRemote/Assets/';
+    document.write('<link rel="manifest" href="' + ASSETS + 'manifest.webmanifest">'
+      + '<link rel="icon" href="' + ASSETS + 'icon.svg"><link rel="stylesheet" href="' + ASSETS + 'app.css">');
+  </script>
+</head>
+<body>
+  <header id="top"></header>
+  <main id="view"></main>
+  <footer id="mini" hidden></footer>
+  <div id="toast" role="status"></div>
+  <script>document.write('<script src="' + ASSETS + 'app.js"><\/script>');</script>
+</body>
+</html>
