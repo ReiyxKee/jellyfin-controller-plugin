@@ -1,0 +1,29 @@
+# Compile check on every branch push / pull request (no release is made).
+name: Build
+
+on:
+  push:
+    branches: ['**', '!manifest']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Build
+        run: dotnet publish Jellyfin.Plugin.PhoneRemote/Jellyfin.Plugin.PhoneRemote.csproj -c Release -o bin/publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jellyfin.Plugin.PhoneRemote
+          path: bin/publish/Jellyfin.Plugin.PhoneRemote.dll
+          retention-days: 7

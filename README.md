@@ -16,6 +16,22 @@ Add the page to your phone's home screen to open it like an app.
 
 ## Install
 
+### From the plugin repository (recommended)
+
+1. Jellyfin → **Dashboard → Plugins → Repositories → +**, and pick a channel:
+
+   | Channel | Name | URL |
+   | --- | --- | --- |
+   | **Stable** | `Phone Remote` | `https://raw.githubusercontent.com/ReiyxKee/jellyfin-controller-plugin/manifest/manifest.json` |
+   | **Experimental** (stable + test builds) | `Phone Remote (experimental)` | `https://raw.githubusercontent.com/ReiyxKee/jellyfin-controller-plugin/manifest/manifest-experimental.json` |
+
+   Add only one of them.
+2. **Catalog → Phone Remote → Install**, then restart Jellyfin.
+
+If you installed it by hand before, delete that folder from the `plugins` folder first.
+
+### Manually
+
 1. Run `./build.ps1` (needs the .NET SDK, 9 or later), or use an existing `PhoneRemote_<version>.zip`.
 2. Unpack the zip into the server's `plugins` folder, so that you have
    `plugins/PhoneRemote_1.0.0.0/Jellyfin.Plugin.PhoneRemote.dll`:
@@ -44,3 +60,24 @@ Controlling browsers on the same server works either way.
 - Previous/next use the other episodes of the show, or the other videos in the same folder.
 
 `Web/qrcode.js` is [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 (MIT).
+
+## Developing
+
+`sudo ./dev.sh` builds the plugin, installs it into the local Jellyfin docker container and restarts Jellyfin, without
+GitHub or a release. The defaults fit `~/Servers/docker-jellyfin` on port 7001; override them with `JF_CONFIG`, `JF_URL`,
+`JF_CONTAINER`, `JF_KEY_FILE` or `DEV_VERSION`. The restart interrupts anyone who is watching.
+
+## Releasing (maintainers)
+
+Work and tag on SCM-Manager; the sync copies everything to GitHub, where the release is built.
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0              # stable       -> 1.0.0.0, both manifests
+git tag v1.0.0-exp.1 && git push origin v1.0.0-exp.1  # experimental -> 1.0.0.1, experimental manifest only
+```
+
+Number experimental builds after the stable release they build on (`v<last stable>-exp.N`), so the next stable
+release is higher than all of them. Versions must increase. Push at most three tags at a time, or GitHub starts no builds.
+
+GitHub Actions publishes a GitHub Release with the zip and updates the manifests on the `manifest` branch
+(`.github/workflows/release.yml`). Leave that branch to the workflow.

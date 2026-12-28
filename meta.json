@@ -1,0 +1,15 @@
+{
+  "category": "General",
+  "changelog": "Initial release",
+  "description": "Turns your phone into a remote for Jellyfin playing in a web browser: pick the browser, choose a video, and control playback, volume, audio track and subtitles.",
+  "guid": "7f3a4c52-0d1e-4b7c-9a55-3c1f6be2d9a4",
+  "name": "Phone Remote",
+  "overview": "Control Jellyfin playing in a browser from your phone",
+  "owner": "Reiyx",
+  "targetAbi": "10.11.5.0",
+  "timestamp": "__TIMESTAMP__",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "assemblies": []
+}
