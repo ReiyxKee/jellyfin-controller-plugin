@@ -235,7 +235,7 @@
   function isDesktopChrome() {
     return !isTouch() && /Chrome\//.test(navigator.userAgent) && !/Edg\/|OPR\//.test(navigator.userAgent);
   }
-  var LATEST_EXTENSION = 'https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/latest/download/phone-remote-chrome.zip';
+  var LATEST_EXTENSION = 'https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/latest';
 
   /** How to be asked no more. A page cannot request either of these, so point at where they are. */
   function tips() {
@@ -251,11 +251,9 @@
       box.append(strong, body);
       return body;
     };
-    section('Set Sound to Allow', 'Click the icon left of the address, then Site settings > Sound > Allow, and reload this page. '
-      + 'Your phone can then start videos without a click here.');
     if (!hasExtension()) {
-      var body = section('Get the Chrome extension', 'It lets your phone use full screen without a click here. ');
-      [['Download', LATEST_EXTENSION], ['How to install', new URL('../PhoneRemote/Extension', location.href.split('#')[0]).href]].forEach(function (l) {
+      var body = section('Get the Chrome extension', 'It lets your phone play and use full screen without a click here. ');
+      [['Download from GitHub', LATEST_EXTENSION], ['How to install', new URL('../PhoneRemote/Extension', location.href.split('#')[0]).href]].forEach(function (l) {
         var link = document.createElement('a');
         link.textContent = l[0];
         link.href = l[1];
@@ -266,6 +264,8 @@
         body.append(link);
       });
     }
+    section('Or set Sound to Allow', 'For playing only: click the icon left of the address, then Site settings > Sound > Allow, and reload this page. '
+      + 'Your phone can then start videos without a click here.');
     return box;
   }
   function dismiss() {
@@ -314,11 +314,24 @@
       result.catch(function (err) {
         if (err.name !== 'NotAllowedError' || !video.isConnected) return;
         blocked.video = video;
-        ask();
+        if (hasExtension() && !helpTimer) getHelp(); else ask();
       });
     }
     return result;
   };
+  // The extension answers with "phoneremote-allowed", which counts as a click. Without an answer, ask after all.
+  var helpTimer = 0;
+  function getHelp() {
+    helpTimer = setTimeout(function () {
+      helpTimer = 0;
+      if (blocked.video && blocked.video.isConnected && blocked.video.paused) ask();
+    }, 3000);
+    document.dispatchEvent(new Event('phoneremote-play'));
+  }
+  document.addEventListener('phoneremote-allowed', function () {
+    if (blocked.video && blocked.video.isConnected) blocked.video.play().catch(function () {});
+  });
+
   document.addEventListener('fullscreenerror', function () {
     if (!document.querySelector('video')) return;
     if (hasExtension()) {
@@ -332,6 +345,8 @@
   document.addEventListener('playing', function (e) {
     if (e.target !== blocked.video) return;
     blocked.video = null;
+    clearTimeout(helpTimer);
+    helpTimer = 0;
     if (blocked.full) ask(); else dismiss();
   }, true);
 

@@ -2,10 +2,10 @@
   "manifest_version": 3,
   "name": "Phone Remote for Jellyfin",
   "version": "1.0.0.0",
-  "description": "Lets your phone put Jellyfin in full screen on this computer, without a click here.",
+  "description": "Lets your phone play videos and use full screen in Jellyfin on this computer, without a click here.",
   "minimum_chrome_version": "116",
   "action": { "default_title": "Allow Phone Remote on this Jellyfin page" },
   "background": { "service_worker": "background.js" },
-  "permissions": ["activeTab", "scripting"],
+  "permissions": ["activeTab", "scripting", "debugger"],
   "optional_host_permissions": ["http://*/*", "https://*/*"]
 }

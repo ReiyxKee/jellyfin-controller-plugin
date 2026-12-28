@@ -63,33 +63,34 @@ jobs:
           mkdir -p pkg
           cp bin/publish/Jellyfin.Plugin.PhoneRemote.dll pkg/
           python3 scripts/update_manifest.py meta "$VERSION" > pkg/meta.json
-          ZIP="phone-remote_${GITHUB_REF_NAME#v}.zip"
-          (cd pkg && zip -q "../$ZIP" ./*)
-          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          PLUGIN_FILE="phone-remote_${GITHUB_REF_NAME#v}.zip"
+          (cd pkg && zip -q "../$PLUGIN_FILE" ./*)
+          # Not named ZIP: the zip command reads options from that variable, which broke the next step in v1.0.0.1.
+          echo "PLUGIN_FILE=$PLUGIN_FILE" >> "$GITHUB_ENV"
 
       - name: Package the Chrome extension
         run: |
-          EXT_ZIP="phone-remote-chrome.zip" # no version: .../releases/latest/download/<name> is linked from the plugin
-          mkdir -p ext && cp -r chrome-extension ext/phone-remote-chrome
-          python3 scripts/set_extension_version.py ext/phone-remote-chrome/manifest.json "$VERSION"
-          (cd ext && zip -qr "../$EXT_ZIP" phone-remote-chrome)
-          echo "EXT_ZIP=$EXT_ZIP" >> "$GITHUB_ENV"
+          CHROME_FILE="jellyfin-rc-chrome-plugin_${GITHUB_REF_NAME#v}.zip"
+          mkdir -p ext && cp -r chrome-extension ext/jellyfin-rc-chrome-plugin
+          python3 scripts/set_extension_version.py ext/jellyfin-rc-chrome-plugin/manifest.json "$VERSION"
+          (cd ext && zip -qr "../$CHROME_FILE" jellyfin-rc-chrome-plugin)
+          echo "CHROME_FILE=$CHROME_FILE" >> "$GITHUB_ENV"
 
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ZIP }}
+          files: ${{ env.PLUGIN_FILE }}
           generate_release_notes: true
           prerelease: ${{ env.CHANNEL == 'experimental' }}
 
-      # Separate from the step above, which once left this file out (v1.0.0.1) and still reported success.
+      # Separate from the step above, which only warns when a file does not exist.
       - name: Attach the Chrome extension
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$GITHUB_REF_NAME" "$EXT_ZIP" --clobber
+          gh release upload "$GITHUB_REF_NAME" "$CHROME_FILE" --clobber
           attached="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"
-          for f in "$ZIP" "$EXT_ZIP"; do
+          for f in "$PLUGIN_FILE" "$CHROME_FILE"; do
             grep -qxF "$f" <<< "$attached" || { echo "::error::$f is missing from the release"; exit 1; }
           done
 
@@ -108,8 +109,8 @@ jobs:
             else
               git worktree add --orphan -b manifest "$MANIFEST_DIR" # first release
             fi
-            python3 scripts/update_manifest.py manifest "$VERSION" "$ZIP" \
-              "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${ZIP}" "$GITHUB_REF_NAME" "$CHANNEL"
+            python3 scripts/update_manifest.py manifest "$VERSION" "$PLUGIN_FILE" \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${PLUGIN_FILE}" "$GITHUB_REF_NAME" "$CHANNEL"
             git -C "$MANIFEST_DIR" add -A
             git -C "$MANIFEST_DIR" commit -m "manifest: ${GITHUB_REF_NAME} (${CHANNEL})" || { echo "manifest unchanged"; exit 0; }
             git -C "$MANIFEST_DIR" push origin manifest:manifest && exit 0

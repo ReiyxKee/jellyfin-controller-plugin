@@ -16,18 +16,20 @@
 <body>
   <main>
     <h1>Phone Remote for Chrome</h1>
-    <p>Install this on the computer that plays the video. Your phone can then use full screen there without a click on
-      the computer. You do this once.</p>
-    <p><a class="button" href="https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/latest/download/phone-remote-chrome.zip">Download the latest version</a></p>
-    <p>If that does not work, use <a id="download">the copy on this server</a>.</p>
+    <p>Install this on the computer that plays the video. Your phone can then play videos and use full screen there
+      without a click on the computer. You do this once.</p>
+    <p><a class="button" href="https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/latest">Get the latest version from GitHub</a></p>
+    <p>There, download <code>jellyfin-rc-chrome-plugin_&hellip;.zip</code>. If that does not work, use <a id="download">the copy on this server</a>.</p>
     <ol>
       <li>Unzip the download, and keep the folder: Chrome uses it from there.</li>
       <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong> at the top right.</li>
-      <li>Click <strong>Load unpacked</strong> and choose the folder <code>phone-remote-chrome</code>.</li>
+      <li>Click <strong>Load unpacked</strong> and choose the folder <code>jellyfin-rc-chrome-plugin</code>.</li>
       <li>Open Jellyfin, click the puzzle icon in Chrome's toolbar, then <strong>Phone Remote for Jellyfin</strong>.
         Chrome asks to allow it on this site.</li>
-      <li>Follow the page that opens, to also let videos start without a click.</li>
     </ol>
+    <p>Chrome shows a bar saying that the extension "started debugging this browser" for a moment when your phone starts
+      the first video after a page load. That is how it stands in for the click. Chrome therefore lists it as able to
+      read all sites, but it only acts on the ones you approve.</p>
   </main>
   <script>
     // Works with or without a trailing slash or a Jellyfin base URL.

@@ -1,5 +1,8 @@
-// A web page may only go full screen right after a click. An extension may do it to the browser window at any time,
-// and Jellyfin's video already fills the window. It has no access to any site until its icon is clicked there.
+// Chrome lets a web page play video only once it was clicked, and go full screen only right after a click.
+// - Full screen: an extension may do it to the browser window at any time, and Jellyfin's video fills the window.
+// - Play: only the debugger can stand in for the click. It is attached for a moment, once per page load; Chrome shows
+//   its "started debugging this browser" bar meanwhile.
+// It only acts on sites where its icon was clicked and Chrome's popup approved.
 'use strict';
 
 const before = new Map(); // window id -> its state before full screen
@@ -19,8 +22,6 @@ chrome.action.onClicked.addListener(async (tab) => {
   if (!known.length) await chrome.scripting.registerContentScripts([script]);
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
   await hint(tab.id, 'ON', 'Phone Remote is allowed on this site');
-  // Playing without a click is a site setting that only the user can change, so open it.
-  await chrome.tabs.create({ url: 'sound.html?site=' + encodeURIComponent(url.origin), index: tab.index + 1 });
 });
 
 async function hint(tabId, badge, title) {
@@ -29,8 +30,23 @@ async function hint(tabId, badge, title) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message === 'toggleFullscreen' && sender.tab) toggleFullscreen(sender.tab);
+  if (!sender.tab || sender.frameId !== 0) return;
+  if (message === 'toggleFullscreen') toggleFullscreen(sender.tab);
+  if (message === 'allowPlay') allowPlay(sender.tab);
 });
+
+/** Runs the page's own "phoneremote-allowed" handler as if the user had clicked. If this fails, the page asks. */
+async function allowPlay(tab) {
+  const target = { tabId: tab.id };
+  await chrome.debugger.attach(target, '1.3');
+  try {
+    await chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
+      expression: "document.dispatchEvent(new Event('phoneremote-allowed'))", userGesture: true
+    });
+  } finally {
+    await chrome.debugger.detach(target);
+  }
+}
 
 async function toggleFullscreen(tab) {
   const window = await chrome.windows.get(tab.windowId);

@@ -73,10 +73,13 @@ Controlling browsers on the same server works either way.
 
 ## Chrome extension (optional)
 
-Install it on the computer that plays the video, and the phone can use full screen there without a click. Open
-`http://<server>:8096/PhoneRemote/Extension` for the download and the steps, or take `phone-remote-chrome.zip` from the
-[latest release](https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/latest). It has no access to any site until you click its icon on your Jellyfin page and approve Chrome's
-popup. It then opens the setting that lets videos start without a click (**Sound** > **Allow**).
+Install it on the computer that plays the video, and the phone can play and use full screen there without a click. Open
+`http://<server>:8096/PhoneRemote/Extension` for the download and the steps, or take `jellyfin-rc-chrome-plugin_<version>.zip` from the
+[latest release](https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/latest). Then click its icon on your
+Jellyfin page and approve Chrome's popup; it only acts on sites approved that way.
+
+To stand in for the click it uses Chrome's debugger access, for a moment and once per page load. Chrome shows a
+"started debugging this browser" bar meanwhile, and lists the extension as able to read all sites.
 
 The source is in `chrome-extension/`.
 

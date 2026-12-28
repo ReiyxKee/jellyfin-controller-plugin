@@ -52,7 +52,7 @@ public class PhoneRemoteController(LanScanner scanner, IServerApplicationHost ap
     [HttpGet("Extension/Download")]
     [AllowAnonymous]
     public ActionResult DownloadExtension()
-        => File(ExtensionPackage.Create(typeof(Plugin).Assembly), "application/zip", "phone-remote-chrome.zip");
+        => File(ExtensionPackage.Create(typeof(Plugin).Assembly), "application/zip", $"jellyfin-rc-chrome-plugin_{typeof(Plugin).Assembly.GetName().Version}.zip");
 
     /// <summary>Lists servers on the local network that run this plugin and are listening.</summary>
     [HttpGet("Scan")]
