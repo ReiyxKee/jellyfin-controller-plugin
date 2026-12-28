@@ -78,11 +78,20 @@ jobs:
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            ${{ env.ZIP }}
-            ${{ env.EXT_ZIP }}
+          files: ${{ env.ZIP }}
           generate_release_notes: true
           prerelease: ${{ env.CHANNEL == 'experimental' }}
+
+      # Separate from the step above, which once left this file out (v1.0.0.1) and still reported success.
+      - name: Attach the Chrome extension
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" "$EXT_ZIP" --clobber
+          attached="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"
+          for f in "$ZIP" "$EXT_ZIP"; do
+            grep -qxF "$f" <<< "$attached" || { echo "::error::$f is missing from the release"; exit 1; }
+          done
 
       - name: Update the channel manifest(s) on the manifest branch
         run: |

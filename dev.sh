@@ -2,7 +2,8 @@
 # Fast local test loop (no GitHub): build -> install as the "Phone Remote_<version>" plugin -> fresh Jellyfin process.
 #   sudo ./dev.sh      (sudo: Jellyfin's plugins folder belongs to root; the build itself runs as you)
 #   ./dev.sh           works too when the plugin folder already exists and is yours
-# Version: the installed one if any, else the latest git tag (v1.0.0-exp.1 -> 1.0.0.1); override with DEV_VERSION=...
+# Version: the installed one or the latest git tag (v1.0.0-exp.1 -> 1.0.0.1), whichever is higher.
+#   Override: sudo DEV_VERSION=1.2.3.4 ./dev.sh
 # Restart: a real process restart (an in-process restart can't swap a loaded plugin DLL):
 #   API key in $KEY_FILE -> POST /System/Shutdown (docker's restart policy starts it again), else (as root) docker restart.
 set -euo pipefail
@@ -22,10 +23,10 @@ as_me() { if [ "$(id -u)" = 0 ] && [ "$ME" != root ]; then sudo -u "$ME" -H "$@"
 PLUGINS="$JF_CONFIG/plugins"
 dir=$(ls -d "$PLUGINS"/"Phone Remote_"* 2>/dev/null | sort -V | tail -1 || true)
 if [ -n "${DEV_VERSION:-}" ]; then ver="$DEV_VERSION"
-elif [ -n "$dir" ]; then ver="${dir##*_}"
 else
   tag=$(as_me git describe --tags --abbrev=0 2>/dev/null || echo v1.0.0)
-  ver=$(echo "${tag#v}" | sed -E 's/-exp\.([0-9]+)$/.\1/; s/^([0-9]+\.[0-9]+\.[0-9]+)$/\1.0/')
+  ver=$(echo "${tag#v}" | sed -E 's/-[a-z]+\.([0-9]+)$/.\1/; s/^([0-9]+\.[0-9]+\.[0-9]+)$/\1.0/')
+  [ -n "$dir" ] && ver=$(printf '%s\n' "$ver" "${dir##*_}" | sort -V | tail -1)
 fi
 target="$PLUGINS/Phone Remote_$ver"
 
