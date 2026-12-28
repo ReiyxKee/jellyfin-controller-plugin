@@ -22,6 +22,9 @@
   let seekHold = 0;                        // ignore reported positions until then, after a seek
   let stopped = null;                      // { id, at, checkIn } of the video stopped from here
   let renderId = 0;
+  let starting = false;                    // asked to play, not reported by the browser yet
+  let waitUntil = 0;                       // until then, nothing playing can mean it is still loading
+  let lastPlaying = 0;                     // when something was last seen playing
 
   // ---- helpers ----
   const ICONS = {
@@ -66,11 +69,11 @@
     button.setAttribute('aria-label', label);
   }
   let toastTimer;
-  function toast(message) {
+  function toast(message, ms = 3000) {
     $('toast').textContent = message;
     $('toast').classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3000);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
   }
   function time(ticks) {
     const s = Math.max(0, Math.floor(ticks / TICKS));
@@ -183,7 +186,13 @@
   }
   async function stop() {
     stopped = { id: nowPlaying().Id, at: Date.now() };
-    if (!await playstate('Stop')) stopped = null;
+    if (!await playstate('Stop')) {
+      stopped = null;
+      return;
+    }
+    if (session) delete session.NowPlayingItem; // do not wait for the next report
+    waitUntil = lastPlaying = 0;
+    update();
   }
   async function send(action) {
     if (!session) {
@@ -210,6 +219,19 @@
     update();
     return playstate('Seek', { seekPositionTicks: ticks });
   }
+  /** The browser may refuse to start video until its page is clicked. Say so if it is still paused after a while. */
+  let playCheck;
+  function expectPlaying() {
+    clearTimeout(playCheck);
+    playCheck = setTimeout(() => {
+      if (nowPlaying() && session.PlayState.IsPaused) toast(`Not playing? Click Allow on the Jellyfin page on ${session.DeviceName}. The browser needs that after every reload.`, 7000);
+    }, 3500);
+  }
+  function changeTrack(name) {
+    waitUntil = Date.now() + 10000;
+    playstate(name);
+    expectPlaying();
+  }
   const skip = (seconds) => seek(position() + seconds * TICKS);
   function togglePlay() {
     if (!nowPlaying()) return;
@@ -217,6 +239,7 @@
     session.PlayState.IsPaused = !session.PlayState.IsPaused;
     update();
     playstate(session.PlayState.IsPaused ? 'Pause' : 'Unpause');
+    if (session.PlayState.IsPaused) clearTimeout(playCheck); else expectPlaying();
   }
 
   /** Episodes and home videos are sent with their neighbours, which is what makes next and previous work. */
@@ -239,6 +262,9 @@
     });
     if (!ok) return;
     stopped = null;
+    starting = true;
+    waitUntil = Date.now() + 15000;
+    expectPlaying();
     location.hash = '#/now';
   }
 
@@ -261,10 +287,22 @@
     }
     return item.ProductionYear ? String(item.ProductionYear) : '';
   }
+  /** Episodes play at once, from where they were left; folders and everything else open their page. */
+  async function openCard(item, button) {
+    if (item.Type !== 'Episode') {
+      location.hash = `#/${item.IsFolder ? 'browse' : 'item'}/${item.Id}`;
+    } else if (nowPlaying()?.Id === item.Id) {
+      location.hash = '#/now'; // already on, do not start it over
+    } else {
+      button.disabled = true; // a second tap must not start it twice
+      await play(item, item.UserData?.PlaybackPositionTicks || 0);
+      button.disabled = false;
+    }
+  }
   function card(item, wide) {
     const src = image(item, wide, wide ? 480 : 300);
     const percent = item.UserData?.PlayedPercentage;
-    return h('button', { className: 'card', onclick: () => { location.hash = `#/${item.IsFolder ? 'browse' : 'item'}/${item.Id}`; } },
+    return h('button', { className: 'card', onclick(e) { openCard(item, e.currentTarget); } },
       h('div', { className: 'art' }, icon(item.IsFolder ? 'folder' : 'play'),
         src && h('img', { src, alt: '', loading: 'lazy', onerror() { this.remove(); } }),
         percent > 0 && percent < 100 && h('div', { className: 'bar', style: `width:${percent}%` })),
@@ -315,10 +353,13 @@
     }
   }
 
-  async function devicesView(view, alive) {
+  /** With an item id, choosing a browser plays that item there. */
+  async function devicesView(view, alive, id) {
+    const item = id ? await get('/Items/' + id, { userId: auth.userId }) : null;
+    if (!alive()) return;
     const here = h('div', null, h('p', { className: 'dim' }, 'Scanning…'));
     const others = h('div', null, h('p', { className: 'dim' }, 'Scanning…'));
-    view.append(h('h1', null, 'Choose what to control'), h('h2', null, 'Open on this server'), here,
+    view.append(h('h1', null, item ? `Play “${item.Name}” on` : 'Choose what to control'), item && subtitle(item) ? h('p', { className: 'dim' }, subtitle(item)) : '', h('h2', null, 'Open on this server'), here,
       h('h2', null, 'Other servers with Phone Remote'), others,
       h('button', { className: 'primary', onclick: render }, 'Scan again'),
       auth.shared ? '' : h('button', { className: 'secondary', onclick: async () => { await post('/Sessions/Logout').catch(() => {}); if (auth) signOut(); } }, 'Sign out'));
@@ -326,7 +367,7 @@
     const showSessions = async () => {
       const sessions = (await get('/Sessions', { controllableByUserId: auth.userId })).filter((s) => s.DeviceId !== deviceId && s.DeviceId !== auth.deviceId);
       if (!alive()) return;
-      here.replaceChildren(...sessions.map((s) => h('button', { className: 'row' + (s.DeviceId === targetDevice ? ' on' : ''), onclick: () => choose(s) },
+      here.replaceChildren(...sessions.map((s) => h('button', { className: 'row' + (s.DeviceId === targetDevice ? ' on' : ''), onclick: () => choose(s, item) },
         icon('screen'),
         h('div', { className: 'grow' },
           h('div', { className: 'clip' }, `${s.DeviceName} · ${s.Client}`),
@@ -349,7 +390,7 @@
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
-  async function choose(s) {
+  async function choose(s, item) {
     targetDevice = s.DeviceId;
     stopped = null;
     store.set('target', targetDevice);
@@ -357,6 +398,10 @@
     await refreshSession().catch((e) => toast(e.message));
     // A message in that browser confirms the right one was picked.
     if (session) post(`/Sessions/${session.Id}/Message`, null, { Header: 'Phone Remote', Text: 'Phone connected', TimeoutMs: 3000 }).catch(() => {});
+    if (item && session && nowPlaying()?.Id !== item.Id) {
+      await play(item, item.UserData?.PlaybackPositionTicks || 0);
+      return;
+    }
     location.hash = nowPlaying() ? '#/now' : '#/home';
   }
 
@@ -456,9 +501,9 @@
       dragging: false,
       art: h('div', { className: 'art' }), title: h('h1'), sub: h('p', { className: 'dim' }),
       seek: h('input', { type: 'range', min: 0, max: 1000, value: 0, 'aria-label': 'Position' }), at: h('span'), end: h('span'),
-      prev: iconButton('prev', 'Previous', () => playstate('PreviousTrack')),
+      prev: iconButton('prev', 'Previous', () => changeTrack('PreviousTrack')),
       play: iconButton('play', 'Play', togglePlay, 'play'),
-      next: iconButton('next', 'Next', () => playstate('NextTrack')),
+      next: iconButton('next', 'Next', () => changeTrack('NextTrack')),
       mute: iconButton('volume', 'Mute', () => command('ToggleMute')),
       volume: h('input', { type: 'range', min: 0, max: 100, 'aria-label': 'Volume' }),
       audio: h('select', { onchange() { command('SetAudioStreamIndex', { Index: this.value }); } }),
@@ -476,7 +521,7 @@
         iconButton('forward', 'Forward 30 seconds', () => skip(30)), n.next),
       h('div', { className: 'volume' }, n.mute, n.volume,
         iconButton('full', 'Full screen', () => command('ToggleFullscreen')), iconButton('stop', 'Stop', stop)),
-      h('div', { className: 'pair' }, h('label', null, 'Audio', n.audio), h('label', null, 'Subtitles', n.subs)));
+      h('div', { className: 'tracks' }, h('label', null, 'Audio', n.audio), h('label', null, 'Subtitles', n.subs)));
     view.append(h('div', { className: 'now' }, n.art, n.title, n.sub, n.idle, n.body));
     update();
   }
@@ -499,11 +544,20 @@
       target.lastChild.textContent = session ? session.DeviceName : targetDevice ? 'Browser not connected' : 'Choose a browser';
     }
     const onNow = !!now?.title.isConnected;
+    if (item) {
+      starting = false;
+      lastPlaying = Date.now();
+    } else if (onNow && session && Date.now() > Math.max(waitUntil, lastPlaying + 3000)) {
+      if (starting) toast('It did not start on ' + session.DeviceName);
+      starting = false;
+      showLibrary();
+      return;
+    }
     $('mini').hidden = !auth || !item || onNow;
     if (!$('mini').hidden) {
       if (!$('mini').firstChild) {
         $('mini').append(h('button', { className: 'open', onclick: () => { location.hash = '#/now'; } }, h('div', { className: 'clip' }), h('div', { className: 'clip small dim' })),
-          iconButton('play', 'Play', togglePlay), iconButton('next', 'Next', () => playstate('NextTrack')));
+          iconButton('play', 'Play', togglePlay), iconButton('next', 'Next', () => changeTrack('NextTrack')));
       }
       const [open, toggle] = $('mini').children;
       open.firstChild.textContent = item.Name;
@@ -514,8 +568,8 @@
 
     const n = now;
     n.body.hidden = !item;
-    n.idle.textContent = item ? '' : session ? 'Pick something from your library. If a video does not start, click once inside Jellyfin on the computer: browsers block video until you do.' : 'That browser is not connected. Open Jellyfin there, or choose another.';
-    n.title.textContent = item ? item.Name : 'Nothing playing';
+    n.idle.textContent = item ? '' : session ? 'Loading…' : 'That browser is not connected. Open Jellyfin there, or choose another.';
+    n.title.textContent = item ? item.Name : '';
     n.sub.textContent = item ? subtitle(item) : '';
     if (n.shown !== (item?.Id || '')) {
       n.shown = item?.Id || '';
@@ -540,7 +594,29 @@
   }
 
   // ---- routing ----
-  const VIEWS = { login: loginView, devices: devicesView, home: homeView, browse: browseView, search: searchView, item: itemView, now: nowView };
+  const VIEWS = { login: loginView, devices: devicesView, play: devicesView, home: homeView, browse: browseView, search: searchView, item: itemView, now: nowView };
+  // How many pages of the remote are behind this one. Kept in the history entry, because history.length also counts
+  // the pages of the Jellyfin app this may be lying over.
+  let depth = 0;
+  let replacing = false;
+  function trackDepth() {
+    if (history.state?.depth == null) history.replaceState({ depth: depth + (replacing ? 0 : 1) }, '');
+    replacing = false;
+    depth = history.state.depth;
+  }
+  /** Goes back within the remote. False on its first page; menu.js then closes it. */
+  function goBack() {
+    if (depth < 1) return false;
+    history.back();
+    return true;
+  }
+  window.phoneRemoteBack = goBack;
+  /** Takes the place of the empty controller, so that going back does not return to it. */
+  function showLibrary() {
+    if (replacing) return;
+    replacing = true;
+    location.replace('#/home');
+  }
   async function render() {
     const mine = ++renderId;
     const alive = () => mine === renderId;
@@ -553,7 +629,7 @@
     $('top').replaceChildren();
     if (auth) {
       $('top').append(
-        name === 'home' ? h('span', { className: 'icon' }) : iconButton('back', 'Back', () => { if (history.length > 1) history.back(); else location.hash = '#/home'; }),
+        depth < 1 && (name === 'devices' || name === 'play') ? h('span', { className: 'icon' }) : iconButton('back', 'Back', () => { if (!goBack()) location.hash = '#/devices'; }),
         h('button', { className: 'target', onclick: () => { location.hash = '#/devices'; } }, icon('screen'), h('span', { className: 'clip' })),
         iconButton('search', 'Search', () => { location.hash = '#/search'; }));
     }
@@ -570,7 +646,9 @@
   setInterval(() => { if (!document.hidden && nowPlaying()) update(); }, 500);
   (async function start() {
     auth = await sharedAuth() || store.get('auth');
-    window.addEventListener('hashchange', render);
+    if (history.state?.depth == null) history.replaceState({ depth: 0 }, '');
+    depth = history.state.depth;
+    window.addEventListener('hashchange', () => { trackDepth(); render(); });
     render();
     for (;;) {
       if (!document.hidden) await refreshSession().catch(() => {});

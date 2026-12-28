@@ -1,7 +1,7 @@
 # Push a tag like v1.0.0 to SCM-Manager:
 #   git tag v1.0.0 && git push origin v1.0.0
 # The SCM <-> GitHub sync copies the tag to GitHub, which starts this workflow. It builds the plugin, publishes a
-# GitHub Release with the zip, and adds the version to the manifest(s), so Jellyfin
+# GitHub Release with the plugin zip and the Chrome extension zip, and adds the version to the manifest(s), so Jellyfin
 # (Dashboard -> Plugins -> Repositories) can install and update it.
 #
 # The manifests live on their own branch, "manifest", which only this workflow writes to. That way a release never
@@ -67,10 +67,20 @@ jobs:
           (cd pkg && zip -q "../$ZIP" ./*)
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
 
+      - name: Package the Chrome extension
+        run: |
+          EXT_ZIP="phone-remote-chrome.zip" # no version: .../releases/latest/download/<name> is linked from the plugin
+          mkdir -p ext && cp -r chrome-extension ext/phone-remote-chrome
+          python3 scripts/set_extension_version.py ext/phone-remote-chrome/manifest.json "$VERSION"
+          (cd ext && zip -qr "../$EXT_ZIP" phone-remote-chrome)
+          echo "EXT_ZIP=$EXT_ZIP" >> "$GITHUB_ENV"
+
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ZIP }}
+          files: |
+            ${{ env.ZIP }}
+            ${{ env.EXT_ZIP }}
           generate_release_notes: true
           prerelease: ${{ env.CHANNEL == 'experimental' }}
 

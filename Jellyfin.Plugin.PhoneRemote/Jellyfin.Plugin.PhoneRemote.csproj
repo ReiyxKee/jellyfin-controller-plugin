@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Web\*" LogicalName="PhoneRemote.Web.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\chrome-extension\*" LogicalName="PhoneRemote.Extension.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Configuration\configPage.html" LogicalName="PhoneRemote.configPage.html" />
   </ItemGroup>
 </Project>

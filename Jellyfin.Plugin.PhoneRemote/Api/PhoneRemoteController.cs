@@ -17,6 +17,7 @@ public class PhoneRemoteController(LanScanner scanner, IServerApplicationHost ap
     private static readonly Dictionary<string, string> _files = new()
     {
         ["index.html"] = "text/html; charset=utf-8",
+        ["extension.html"] = "text/html; charset=utf-8",
         ["app.js"] = "text/javascript; charset=utf-8",
         ["menu.js"] = "text/javascript; charset=utf-8",
         ["app.css"] = "text/css; charset=utf-8",
@@ -42,6 +43,16 @@ public class PhoneRemoteController(LanScanner scanner, IServerApplicationHost ap
         Response.Headers.CacheControl = "no-cache";
         return File(stream, contentType);
     }
+
+    /// <summary>How to install the Chrome extension.</summary>
+    [HttpGet("Extension")]
+    [AllowAnonymous]
+    public ActionResult Extension() => Asset("extension.html");
+
+    [HttpGet("Extension/Download")]
+    [AllowAnonymous]
+    public ActionResult DownloadExtension()
+        => File(ExtensionPackage.Create(typeof(Plugin).Assembly), "application/zip", "phone-remote-chrome.zip");
 
     /// <summary>Lists servers on the local network that run this plugin and are listening.</summary>
     [HttpGet("Scan")]

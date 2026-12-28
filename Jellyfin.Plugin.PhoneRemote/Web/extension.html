@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phone Remote for Chrome</title>
+  <style>
+    body { margin: 0; background: #10151c; color: #f1f4f8; font: 17px/1.55 system-ui, sans-serif; }
+    main { max-width: 620px; margin: 0 auto; padding: 32px 20px; }
+    a.button { display: inline-block; padding: 14px 24px; border-radius: 10px; background: #00a4dc; color: #04121a; font-weight: 600; text-decoration: none; }
+    a { color: #00a4dc; }
+    li { margin: 10px 0; }
+    code { background: #283241; padding: 2px 6px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Phone Remote for Chrome</h1>
+    <p>Install this on the computer that plays the video. Your phone can then use full screen there without a click on
+      the computer. You do this once.</p>
+    <p><a class="button" href="https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/latest/download/phone-remote-chrome.zip">Download the latest version</a></p>
+    <p>If that does not work, use <a id="download">the copy on this server</a>.</p>
+    <ol>
+      <li>Unzip the download, and keep the folder: Chrome uses it from there.</li>
+      <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong> at the top right.</li>
+      <li>Click <strong>Load unpacked</strong> and choose the folder <code>phone-remote-chrome</code>.</li>
+      <li>Open Jellyfin, click the puzzle icon in Chrome's toolbar, then <strong>Phone Remote for Jellyfin</strong>.
+        Chrome asks to allow it on this site.</li>
+      <li>Follow the page that opens, to also let videos start without a click.</li>
+    </ol>
+  </main>
+  <script>
+    // Works with or without a trailing slash or a Jellyfin base URL.
+    document.getElementById('download').href = location.pathname.replace(/\/+$/, '') + '/Download';
+  </script>
+</body>
+</html>

@@ -65,7 +65,7 @@ input[type=range] { width: 100%; height: 40px; margin: 0; accent-color: var(--ac
 .controls .play { width: 78px; height: 78px; background: var(--accent); color: #04121a; }
 .controls .play svg { width: 44px; height: 44px; }
 .volume { display: flex; align-items: center; gap: 6px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; }
+.tracks { text-align: left; }
 
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 3; margin: auto; max-width: 420px; padding: 12px 16px; border-radius: 10px; background: #f1f4f8; color: #10151c; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; }
