@@ -6,9 +6,13 @@ Built for and tested on Jellyfin **10.11.5**.
 ## Use
 
 1. Open Jellyfin in the browser on your computer and sign in.
-2. On your phone, open `http://<server>:8096/PhoneRemote`, or scan the QR code in
-   **Dashboard > Phone Remote**. Sign in with your password or Quick Connect.
-3. Pick the browser from the list. It shows "Phone connected" so you know it is the right one.
+2. On your phone, do one of these:
+   - In the Jellyfin app or web page, open the menu and tap **Administration > Phone Remote** (admins only).
+     The remote opens over Jellyfin, already signed in; the X takes you back.
+   - Open `http://<server>:8096/PhoneRemote`, or scan the QR code in **Dashboard > Phone Remote**. If you are signed in
+     to Jellyfin in that browser at the same address, the remote uses that sign-in. Otherwise sign in once with your
+     password or Quick Connect.
+3. Tap the browser in the list, which opens every time. It shows "Phone connected" so you know it is the right one.
 4. Choose a video. The controller has play/pause, back 10 s, forward 30 s, a seek bar, previous/next,
    volume, mute, full screen, stop, audio track and subtitles.
 
@@ -53,6 +57,8 @@ Controlling browsers on the same server works either way.
 
 ## Good to know
 
+- The menu entry comes from a script the plugin adds to Jellyfin's `index.html` while serving it; no file is changed.
+  After installing or updating, reload Jellyfin (or restart the app) to see it.
 - Browsers block video until the page has been clicked once. If a video does not start, click inside
   Jellyfin on the computer.
 - Browsers may refuse full screen when it is requested from a phone.

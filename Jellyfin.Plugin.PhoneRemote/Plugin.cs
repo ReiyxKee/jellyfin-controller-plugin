@@ -1,11 +1,13 @@
 using Jellyfin.Plugin.PhoneRemote.Configuration;
 using Jellyfin.Plugin.PhoneRemote.Discovery;
+using Jellyfin.Plugin.PhoneRemote.Menu;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.PhoneRemote;
@@ -45,5 +47,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<LanScanner>();
         serviceCollection.AddHostedService<ScanListener>();
+        serviceCollection.AddTransient<IStartupFilter, MenuInjectionStartupFilter>();
     }
 }

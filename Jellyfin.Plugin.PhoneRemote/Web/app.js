@@ -15,7 +15,7 @@
     deviceId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
     store.set('deviceId', deviceId);
   }
-  let auth = store.get('auth');            // { token, userId }
+  let auth = null;                         // { token, userId, shared, deviceId }; shared: Jellyfin's own sign-in
   let targetDevice = store.get('target');  // DeviceId of the chosen browser; survives page reloads there
   let session = null;                      // latest session info of that browser
   let clock = { ticks: -1, at: 0 };        // last reported position and when it arrived
@@ -34,6 +34,7 @@
     volume: 'M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z',
     muted: 'M3 9v6h4l5 5V4L7 9zm18.5.4L20.1 8 18 10.1 15.9 8l-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4-2.1-2.1z',
     full: 'M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z',
+    close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z',
     folder: 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z'
   };
   function icon(name) {
@@ -81,8 +82,11 @@
   // ---- Jellyfin API ----
   async function api(method, path, { query, body } = {}) {
     const q = new URLSearchParams(Object.entries(query || {}).filter(([, v]) => v != null)).toString();
-    let header = `MediaBrowser Client="Phone Remote", Device="Phone", DeviceId="${deviceId}", Version="1.0.0"`;
-    if (auth) header += `, Token="${auth.token}"`;
+    const used = auth;
+    // With a shared token only the token is sent: Jellyfin would rename the phone's own session to match the rest.
+    const header = used?.shared
+      ? `MediaBrowser Token="${used.token}"`
+      : `MediaBrowser Client="Phone Remote", Device="Phone", DeviceId="${deviceId}", Version="1.0.0"` + (used ? `, Token="${used.token}"` : '');
     let res;
     try {
       res = await fetch(BASE + path + (q ? '?' + q : ''), {
@@ -93,8 +97,8 @@
     } catch {
       throw new Error('Cannot reach the Jellyfin server');
     }
-    if (res.status === 401 && auth) {
-      signOut();
+    if (res.status === 401 && used) {
+      if (used === auth) signOut(); // not when another request already did
       throw new Error('Please sign in again');
     }
     if (!res.ok) {
@@ -113,9 +117,34 @@
     render();
   }
   function signOut() {
-    auth = session = null;
-    store.del('auth');
+    if (auth?.shared) {
+      auth = store.get('auth'); // Jellyfin's sign-in is not ours to remove; fall back to the remote's own
+    } else {
+      auth = null;
+      store.del('auth');
+    }
+    session = null;
     render();
+  }
+
+  // ---- Jellyfin's own sign-in on this phone ----
+  function jellyfinPage() {
+    try { return window.parent !== window && window.parent.PhoneRemoteOverlay ? window.parent : null; } catch { return null; }
+  }
+  /** Finds the sign-in of the Jellyfin page or app this is opened in, or of Jellyfin in the same browser. */
+  async function sharedAuth() {
+    try {
+      const { Id } = await get('/System/Info/Public');
+      const client = jellyfinPage()?.ApiClient;
+      if (client?.accessToken() && client.serverId() === Id) {
+        return { token: client.accessToken(), userId: client.getCurrentUserId(), deviceId: client.deviceId(), shared: true };
+      }
+      const saved = JSON.parse(localStorage.getItem('jellyfin_credentials'))?.Servers || [];
+      const server = saved.find((s) => s.Id === Id && s.AccessToken && s.UserId);
+      return server ? { token: server.AccessToken, userId: server.UserId, deviceId: localStorage.getItem('_deviceId2'), shared: true } : null;
+    } catch {
+      return null;
+    }
   }
 
   // ---- controlling the browser ----
@@ -292,10 +321,10 @@
     view.append(h('h1', null, 'Choose what to control'), h('h2', null, 'Open on this server'), here,
       h('h2', null, 'Other servers with Phone Remote'), others,
       h('button', { className: 'primary', onclick: render }, 'Scan again'),
-      h('button', { className: 'secondary', onclick: async () => { await post('/Sessions/Logout').catch(() => {}); if (auth) signOut(); } }, 'Sign out'));
+      auth.shared ? '' : h('button', { className: 'secondary', onclick: async () => { await post('/Sessions/Logout').catch(() => {}); if (auth) signOut(); } }, 'Sign out'));
 
     const showSessions = async () => {
-      const sessions = (await get('/Sessions', { controllableByUserId: auth.userId })).filter((s) => s.DeviceId !== deviceId);
+      const sessions = (await get('/Sessions', { controllableByUserId: auth.userId })).filter((s) => s.DeviceId !== deviceId && s.DeviceId !== auth.deviceId);
       if (!alive()) return;
       here.replaceChildren(...sessions.map((s) => h('button', { className: 'row' + (s.DeviceId === targetDevice ? ' on' : ''), onclick: () => choose(s) },
         icon('screen'),
@@ -517,7 +546,7 @@
     const alive = () => mine === renderId;
     let [, name, id] = location.hash.split('/');
     if (!auth) name = 'login';
-    else if (!VIEWS[name] || name === 'login') name = targetDevice ? 'home' : 'devices';
+    else if (!VIEWS[name] || name === 'login') name = 'devices'; // always start with the list
     const view = $('view');
     view.replaceChildren();
     window.scrollTo(0, 0);
@@ -528,6 +557,8 @@
         h('button', { className: 'target', onclick: () => { location.hash = '#/devices'; } }, icon('screen'), h('span', { className: 'clip' })),
         iconButton('search', 'Search', () => { location.hash = '#/search'; }));
     }
+    const jellyfin = jellyfinPage();
+    if (jellyfin) $('top').append(iconButton('close', 'Back to Jellyfin', () => jellyfin.PhoneRemoteOverlay.close()));
     update();
     try {
       await VIEWS[name](view, alive, id);
@@ -535,14 +566,15 @@
       if (alive()) view.append(h('p', { className: 'error' }, e.message), h('button', { className: 'secondary', onclick: render }, 'Try again'));
     }
   }
-  window.addEventListener('hashchange', render);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSession().catch(() => {}); });
   setInterval(() => { if (!document.hidden && nowPlaying()) update(); }, 500);
-  (async function poll() {
+  (async function start() {
+    auth = await sharedAuth() || store.get('auth');
+    window.addEventListener('hashchange', render);
+    render();
     for (;;) {
       if (!document.hidden) await refreshSession().catch(() => {});
       await new Promise((r) => setTimeout(r, 1000));
     }
   })();
-  render();
 })();
