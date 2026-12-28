@@ -103,3 +103,10 @@ release is higher than all of them. Versions must increase. Push at most three t
 
 GitHub Actions publishes a GitHub Release with the plugin and Chrome extension zips and updates the manifests on the `manifest` branch
 (`.github/workflows/release.yml`). Leave that branch to the workflow.
+
+## License
+
+[MIT](LICENSE), copyright (c) 2026 Reiyx.
+
+The compiled plugin is built against Jellyfin's GPL-3.0 packages, so treat the DLL as a whole as GPL-3.0. The source code
+and the Chrome extension are MIT.

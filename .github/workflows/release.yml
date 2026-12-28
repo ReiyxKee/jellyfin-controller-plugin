@@ -61,7 +61,7 @@ jobs:
       - name: Package
         run: |
           mkdir -p pkg
-          cp bin/publish/Jellyfin.Plugin.PhoneRemote.dll pkg/
+          cp bin/publish/Jellyfin.Plugin.PhoneRemote.dll LICENSE pkg/
           python3 scripts/update_manifest.py meta "$VERSION" > pkg/meta.json
           PLUGIN_FILE="phone-remote_${GITHUB_REF_NAME#v}.zip"
           (cd pkg && zip -q "../$PLUGIN_FILE" ./*)
@@ -72,6 +72,7 @@ jobs:
         run: |
           CHROME_FILE="jellyfin-rc-chrome-plugin_${GITHUB_REF_NAME#v}.zip"
           mkdir -p ext && cp -r chrome-extension ext/jellyfin-rc-chrome-plugin
+          cp LICENSE ext/jellyfin-rc-chrome-plugin/
           python3 scripts/set_extension_version.py ext/jellyfin-rc-chrome-plugin/manifest.json "$VERSION"
           (cd ext && zip -qr "../$CHROME_FILE" jellyfin-rc-chrome-plugin)
           echo "CHROME_FILE=$CHROME_FILE" >> "$GITHUB_ENV"
