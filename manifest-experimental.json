@@ -3,6 +3,14 @@
     "guid": "7f3a4c52-0d1e-4b7c-9a55-3c1f6be2d9a4",
     "versions": [
       {
+        "version": "1.0.0.3",
+        "changelog": "- Let the Chrome extension start playback itself, and fix its missing release zip",
+        "targetAbi": "10.11.5.0",
+        "sourceUrl": "https://github.com/ReiyxKee/jellyfin-controller-plugin/releases/download/v1.0.0.3/phone-remote_1.0.0.3.zip",
+        "checksum": "d47c6b5705bdf5d4efcf2fa5c4ce8704",
+        "timestamp": "2026-12-28T04:35:22Z"
+      },
+      {
         "version": "1.0.0.1",
         "changelog": "- Add Remote Play entries, one-tap episodes, an Allow popup and a Chrome extension\n- Add Phone Remote to the Administration menu and reuse Jellyfin's sign-in",
         "targetAbi": "10.11.5.0",
